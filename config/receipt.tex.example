@@ -1,0 +1,28 @@
+% =============================================================================
+%  receipt.tex  --  data for ONE receipt
+%  Copy to config/receipt.tex (gitignored) and adjust per receipt.
+% =============================================================================
+\newcommand{\ReceiptDate}{<QUITTUNGSDATUM>}
+
+% --- Payment -----------------------------------------------------------------
+\newcommand{\PaymentDate}{<ZAHLUNGSDATUM>}
+\newcommand{\PaymentMethod}{<BAR / ÜBERWEISUNG>}
+% Optional: number of the invoice this payment settles
+% \newcommand{\InvoiceReference}{2026-001}
+% Optional: replaces the automatic amount in words
+% \newcommand{\AmountInWords}{einhundertein Euro}
+% Optional: replaces the default sec. 19 UStG note
+% \newcommand{\TaxNote}{...}
+
+% --- Payer (who paid the money) ----------------------------------------------
+\newcommand{\PayerAddress}{%
+  <ZAHLER NAME>\\
+  <ZAHLER STRASSE HAUSNR>\\
+  <ZAHLER PLZ ORT>%
+}
+
+% --- Line items: \LineItem[Datum]{Beschreibung}{Menge}{Einzelpreis} ----------
+%  Plain numbers with . as decimal point; the total is calculated.
+\newcommand{\Positionen}{%
+  \LineItem{<BESCHREIBUNG>}{1}{0}%
+}

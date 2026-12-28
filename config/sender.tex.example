@@ -1,0 +1,22 @@
+% =============================================================================
+%  sender.tex  --  your static sender / payment data (rarely changes)
+%  -----------------------------------------------------------------------------
+%  Copy this file to  config/sender.tex  and fill in your details.
+%  config/sender.tex is gitignored, so nothing private is committed.
+% =============================================================================
+\setkomavar{fromname}{<DEIN NAME>}
+\setkomavar{street}{<STRASSE HAUSNR>}
+\setkomavar{city}{<PLZ ORT>}
+\setkomavar{fromphone}{<TELEFON>}
+\setkomavar{fromemail}{<E-MAIL>}
+\setkomavar{place}{<ORT>}                 % place for the "place, date" line
+
+\setkomavar{bank}{<KREDITINSTITUT>}
+\setkomavar{iban}{<IBAN>}
+\setkomavar{bic}{<BIC>}
+
+% A plain receipt (Quittung, § 368 BGB) does not require a tax number; it is
+% included to match the invoice design. Shown in the letterhead and the letter
+% foot; to hide it, remove the "St.-Nr." parts from \setkomavar{firsthead}{...}
+% and \setkomavar{firstfoot}{...} in receipt.tex.
+\setkomavar{taxnumber}{<STEUERNUMMER>}

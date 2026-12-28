@@ -1,0 +1,207 @@
+% =============================================================================
+%  Receipt template (Quittung) for a German small business
+%  ("Kleinunternehmer", sec. 19 UStG)
+%  -----------------------------------------------------------------------------
+%  Compile with Tectonic:   tectonic receipt.tex
+%
+%  Same design as the invoice template. The sender is the person who RECEIVED
+%  the money and signs. Data lives in config/sender.tex and config/receipt.tex.
+% =============================================================================
+\documentclass[
+  fontsize=11pt,
+  parskip=half,           % vertical gap between paragraphs instead of indent
+  foldmarks=true,         % folding marks for window envelopes
+  fromalign=right,        % sender block in the top-right corner
+  fromphone=true,         % show phone in the letterhead
+  fromemail=true,         % show email in the letterhead
+  DIV=13,                 % wider text block / smaller margins than KOMA default
+  locfield=wide,          % wider info block so each line fits on one line
+  version=last,
+]{scrlttr2}
+
+% --- Fonts: Lato, a clean humanist sans-serif for the whole document ---------
+%     Engine-independent (Tectonic = XeTeX, else pdfLaTeX); Lato ships in
+%     Tectonic's bundle, so nothing needs to be installed. On XeTeX we load
+%     only the 4 faces we actually use (keeps the font log quiet); \euro is
+%     Lato's own glyph. On pdfLaTeX the lato + eurosym packages do the same.
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage[default]{lato}
+  \usepackage{eurosym}
+\else
+  \usepackage{fontspec}
+  \setmainfont{Lato}[
+    Extension     = .ttf,
+    UprightFont   = *-Regular,
+    BoldFont      = *-Bold,
+    ItalicFont    = *-Italic,
+    BoldItalicFont= *-BoldItalic,
+  ]
+  \setsansfont{Lato}[
+    Extension     = .ttf,
+    UprightFont   = *-Regular,
+    BoldFont      = *-Bold,
+    ItalicFont    = *-Italic,
+    BoldItalicFont= *-BoldItalic,
+  ]
+  \newcommand{\euro}{€}   % Lato provides a euro glyph -> no eurosym font needed
+\fi
+
+\usepackage[ngerman]{babel}   % German language and hyphenation
+\usepackage{booktabs}         % \toprule \midrule \bottomrule
+\usepackage{tabularx}         % stretchable description column
+\usepackage{siunitx}          % right-aligned amount/number formatting
+\usepackage{xfp}              % \fpeval -- automatic sum calculation
+\usepackage{xcolor}           % light-gray labels in the info block
+\usepackage{fmtcount}         % amount in words
+\usepackage{etoolbox}         % \ifdefempty for optional fields
+
+% --- German number format: 1.234,50 ------------------------------------------
+\sisetup{
+  mode                  = text,   % typeset numbers in the text font (Lato),
+                                  % not Computer Modern math -> consistent look
+  output-decimal-marker = {,},
+  group-separator       = {.},
+  group-minimum-digits  = 4,
+  round-mode            = places,
+  round-precision       = 2,
+  reset-text-series     = false,
+}
+
+% =============================================================================
+%  CONFIG  --  variable declarations; the VALUES live in config/sender.tex
+% =============================================================================
+% street and city are separate so the footer can show them inline while the
+% letterhead shows them on two lines.
+\newkomavar{street}
+\newkomavar{city}
+% custom variables for the letter foot
+\newkomavar{taxnumber}
+\newkomavar{iban}
+\newkomavar{bic}
+\newkomavar{bank}
+
+% derived from the values above -- stays in the template, not in the config
+\setkomavar{fromaddress}{\usekomavar{street}\\\usekomavar{city}}
+\setkomavar{signature}{\usekomavar{fromname}}   % signature below the closing
+
+% Your static sender data. Real file is gitignored; falls back to the committed
+% example so a fresh clone still compiles.
+\InputIfFileExists{config/sender.tex}{}{\input{config/sender.tex.example}}
+
+% --- Letterhead: prominent name, address in soft gray, gray phone/email labels
+%     (same gray-label look as the receipt info block) ------------------------
+\setkomavar{firsthead}{%
+  \parbox[t]{\useplength{firstheadwidth}}{\raggedleft
+    {\large\bfseries\usekomavar{fromname}}\\[3pt]
+    \footnotesize\color{black!70}
+    \usekomavar{street}\\
+    \usekomavar{city}\\[3pt]
+    \textcolor{black!55}{Tel.}~\textcolor{black!85}{\usekomavar{fromphone}}\\
+    \textcolor{black!55}{E-Mail}~\textcolor{black!85}{\usekomavar{fromemail}}\\
+    \textcolor{black!55}{St.-Nr.}~\textcolor{black!85}{\usekomavar{taxnumber}}%
+  }%
+}
+
+% subtle middot separator for the inline footer
+\newcommand{\footsep}{\hspace{0.6em}\textcolor{black!35}{\textperiodcentered}\hspace{0.6em}}
+
+% --- Letter foot: thin rule + two centered, gray info lines -------------------
+\setkomavar{firstfoot}{%
+  \parbox[t]{\textwidth}{\centering\footnotesize\color{black!60}%
+    \textcolor{black!20}{\rule{\textwidth}{0.4pt}}\\[5pt]
+    \usekomavar{fromname}\footsep \usekomavar{street}\footsep \usekomavar{city}%
+    \footsep St.-Nr.~\usekomavar{taxnumber}\\[2pt]
+    \usekomavar{bank}\footsep IBAN~\usekomavar{iban}\footsep BIC~\usekomavar{bic}%
+  }%
+}
+
+% =============================================================================
+%  Helper macro for receipt line items (with automatic numbering and sum)
+%    \LineItem[Date]{Description}{Quantity}{UnitPrice}   (date is optional)
+%    line total = quantity * unit price; running \Total is accumulated.
+%  The position number (\Pos) counts up by one per item.
+%  \Pos, \Total and \LineTotal are set globally (\xdef) so siunitx can read them
+%  back inside the S columns.
+% =============================================================================
+\newcommand{\Total}{0}
+\newcommand{\Pos}{0}
+\newcommand{\LineItem}[4][]{%
+  \xdef\Pos{\inteval{\Pos+1}}%
+  \xdef\LineTotal{\fpeval{round(#3*#4,2)}}%
+  \xdef\Total{\fpeval{round(\Total+\LineTotal,2)}}%
+  \Pos & #2 & #1 & {\num[round-mode=none]{#3}} & #4 & \LineTotal \\%
+}
+
+% =============================================================================
+%  Amount in words, derived from \Total: "zweihundertdreizehn Euro und 05 Cent"
+%  (whole euros up to 99999). Set \AmountInWords in the config to override it.
+% =============================================================================
+\newcommand{\AutoAmountInWords}{%
+  \edef\Euros{\fpeval{trunc(\Total,0)}}%
+  \edef\Cents{\fpeval{round((\Total-\Euros)*100,0)}}%
+  \ifnum\Euros=1 ein\else\numberstringnum{\Euros}\fi{} Euro%
+  \ifnum\Cents>0 { und \ifnum\Cents<10 0\fi\Cents{} Cent}\fi
+}
+
+% One "label: value" row of the details block
+\newcommand{\Detail}[2]{\textcolor{black!55}{#1} & #2 \\}
+
+\begin{document}
+% =============================================================================
+%  RECEIPT  --  per-receipt data lives in config/receipt.tex (gitignored);
+%  falls back to the committed example so a fresh clone still compiles.
+% =============================================================================
+\InputIfFileExists{config/receipt.tex}{}{\input{config/receipt.tex.example}}
+% defaults if a config omits an optional field
+\providecommand{\InvoiceReference}{}
+\providecommand{\AmountInWords}{\AutoAmountInWords}
+\providecommand{\TaxNote}{Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.}
+
+\setkomavar{date}{\ReceiptDate}
+\setkomavar{subject}{Quittung}
+\setkomavar{location}{\raggedleft\footnotesize
+  \textcolor{black!55}{Quittungsdatum:} \ReceiptDate
+}
+
+\begin{letter}{\PayerAddress}
+\enlargethispage{6\baselineskip}
+\opening{Hiermit bestätige ich den Erhalt der folgenden Zahlung:}
+
+\begingroup\setlength{\tabcolsep}{4.5pt}\renewcommand{\arraystretch}{1.15}%
+\noindent\begin{tabularx}{\dimexpr\linewidth-11pt\relax}{@{} l >{\raggedright\arraybackslash}X l r S[table-format=4.2] S[table-format=5.2] @{}}
+  \toprule
+  \textbf{Pos.} & \textbf{Beschreibung} & \textbf{Datum} & \textbf{Menge}
+    & {\textbf{Preis (\euro)}} & {\textbf{Gesamt (\euro)}} \\
+  \midrule
+  % tabularx typesets the body several times: reset the counters on each pass
+  \noalign{\gdef\Pos{0}\gdef\Total{0}}%
+  \Positionen
+  \midrule
+  & & & & {\textbf{Gesamtbetrag}} & \multicolumn{1}{r@{}}{\textbf{\num{\Total}}} \\
+  \bottomrule
+\end{tabularx}\par
+
+\medskip
+\noindent\begin{tabularx}{\linewidth}{@{} l >{\raggedright\arraybackslash}X @{}}
+  \Detail{Betrag in Worten:}{\AmountInWords}
+  \Detail{Zahlungsart:}{\PaymentMethod}
+  \Detail{Erhalten am:}{\PaymentDate}
+  \ifdefempty{\InvoiceReference}{}{\Detail{Zu Rechnung Nr.:}{\InvoiceReference}}
+\end{tabularx}\par\endgroup
+
+\medskip
+\noindent \TaxNote
+
+% signature line of the payee
+\vspace{4\baselineskip}
+\noindent\begin{minipage}{0.5\linewidth}
+  \rule{\linewidth}{0.4pt}\\[2pt]
+  \usekomavar{fromname}\\
+  {\footnotesize\textcolor{black!55}{Unterschrift Zahlungsempfänger}}
+\end{minipage}
+
+\end{letter}
+\end{document}
